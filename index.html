@@ -1797,9 +1797,9 @@ document.addEventListener('click',async e=>{const a=e.target.closest('a[href*="w
  const comp=JSON.parse(sessionStorage.getItem('sj_comprobante')||'null');if(!comp){alert('Adjuntá primero la imagen del comprobante.');return}
  const m=document.body.innerText.match(/Total[^$]*\$?\s*([\d.]+)/i);const total=m?Number(m[1].replace(/\./g,'')):0;
  await setDoc(doc(db,'usuarios',user.uid),{telefono:tel},{merge:true});
- const p=await addDoc(collection(db,'pedidos'),{uid:user.uid,nombre:user.displayName,email:user.email,telefono:tel,tipo:SJ_PANTALLA==='vip'?'pase_vip':'pedido_tienda',total,metodo:'transferencia_alias',alias:'Stonesjodarock',comprobanteId:comp.id,comprobanteUrl:comp.url,estado:ESTADOS.PENDIENTE,checks:{comprobante:false,montoTitular:false,datos:false},creadoEn:serverTimestamp()});
+ const p=await addDoc(collection(db,'pedidos'),{uid:user.uid,nombre:user.displayName,email:user.email,telefono:tel,tipo:SJ_PANTALLA==='vip'?'pase_vip':'pedido_tienda',total,metodo:'transferencia_alias',alias:'STONESJODA.ROCK',comprobanteId:comp.id,comprobanteUrl:comp.url,estado:ESTADOS.PENDIENTE,checks:{comprobante:false,montoTitular:false,datos:false},creadoEn:serverTimestamp()});
  await updateDoc(doc(db,'comprobantes',comp.id),{pedidoId:p.id});
- const txt='Hola StonesJoda! Pedido '+p.id+' — Transferencia / Alias Stonesjodarock — Total $'+total+' — Cliente: '+user.displayName+' — WhatsApp: '+tel+' — Comprobante: '+comp.url+' — Estado: '+ESTADOS.PENDIENTE;
+ const txt='Hola StonesJoda! Pedido '+p.id+' — Transferencia / Alias STONESJODA.ROCK — Total $'+total+' — Cliente: '+user.displayName+' — WhatsApp: '+tel+' — Comprobante: '+comp.url+' — Estado: '+ESTADOS.PENDIENTE;
  window.open('https://wa.me/541126497125?text='+encodeURIComponent(txt),'_blank');
  alert('Pedido creado: '+p.id+'\nEstado: '+ESTADOS.PENDIENTE)},true);
 /* Paneles: datos reales por UID, verificacion manual 3 checks */
@@ -1807,27 +1807,6 @@ function escucharPedidos(){let box=document.getElementById('sj-real');if(!box){b
  onSnapshot(query(collection(db,'pedidos'),orderBy('creadoEn','desc')),s=>{box.innerHTML='<h2 style="color:#ffd400">PEDIDOS REALES FIREBASE ('+s.size+')</h2>'+(s.docs.map(d=>{const p=d.data();return '<div style="border-top:1px solid #444;padding:12px 0"><b>'+d.id+'</b> · '+p.nombre+' · '+p.telefono+'<br>UID: '+p.uid+'<br>'+p.tipo+' · $'+p.total+' · <b>'+p.estado+'</b><br>'+(p.comprobanteUrl?'<a style="color:#ffd400" target="_blank" href="'+p.comprobanteUrl+'">VER COMPROBANTE</a><br>':'')+'<button data-v="'+d.id+'" style="background:#00c853;border:0;padding:12px;border-radius:10px;font-weight:900">VERIFICAR PAGO (3 CHECKS)</button></div>'}).join('')||'<p>Sin pedidos reales todavía.</p>');
  box.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{if(!confirm('Check 1/3: ¿viste el comprobante?'))return;if(!confirm('Check 2/3: ¿monto y titular verificados?'))return;if(!confirm('Check 3/3: ¿datos del cliente verificados?'))return;
  await updateDoc(doc(db,'pedidos',b.dataset.v),{estado:ESTADOS.VERIFICADO,checks:{comprobante:true,montoTitular:true,datos:true},verificadoPor:user.uid,verificadoEn:serverTimestamp()})})})}
-</script>
-
-<!-- DATOS PAGO STONESJODA -->
-<script>
-(function(){
-function ponerDatos(){
- document.querySelectorAll('p,span,div,b,strong').forEach(function(e){
-  if(e.dataset.sjDatos||e.children.length>2)return;
-  var t=(e.textContent||'').trim();
-  if(t.indexOf('Stonesjodarock')>-1&&t.length<90){
-   e.dataset.sjDatos='1';
-   var d=document.createElement('div');
-   d.style.cssText='background:#000;color:#fff;border:2px solid #ffd400;border-radius:12px;padding:12px;margin:10px 0;font-family:Arial;font-size:15px;line-height:1.5;text-align:left';
-   d.innerHTML='<b style="color:#ffd400">Alias:</b> Stonesjodarock<br><b style="color:#ffd400">Nombre:</b> Leonardo Federico Ortega<br><b style="color:#ffd400">CBU/CVU:</b> 0140086103503453797097<br><button type="button" style="background:#ffd400;color:#000;border:0;border-radius:8px;padding:9px 12px;font-weight:900;margin-top:8px;cursor:pointer" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'0140086103503453797097\');this.textContent=\'CBU/CVU COPIADO ✓\'">COPIAR CBU/CVU</button>';
-   e.insertAdjacentElement('afterend',d);
-  }
- });
-}
-new MutationObserver(ponerDatos).observe(document.body,{childList:true,subtree:true});
-ponerDatos();
-})();
 </script>
 </body>
 </html>
