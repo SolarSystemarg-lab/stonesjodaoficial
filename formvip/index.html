@@ -2195,7 +2195,7 @@ function telefono(){const inputs=[...document.querySelectorAll('input')];const i
 /* Comprobante: sube imagen/PDF a Storage + base comprobantes */
 document.addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f||e.target.type!=='file')return;
  if(!user){alert('Primero ingresá con Google');return}
- try{chip.textContent='Subiendo comprobante...';const path='comprobantes/'+user.uid+'/'+Date.now()+'_'+f.name;await uploadBytes(ref(st,path),f);const url=await getDownloadURL(ref(st,path));
+ try{chip.textContent='Guardando comprobante...';const url=await new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const esc=Math.min(1,1200/Math.max(img.width,img.height));const cv=document.createElement('canvas');cv.width=Math.round(img.width*esc);cv.height=Math.round(img.height*esc);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',0.72))};img.onerror=()=>rej(new Error('Subí el comprobante como imagen JPG o PNG, no PDF'));img.src=URL.createObjectURL(f)});const path='firestore';if(url.length>900000)throw new Error('Imagen muy pesada, sacá captura más chica');
  const c=await addDoc(collection(db,'comprobantes'),{uid:user.uid,nombre:user.displayName,email:user.email,archivo:f.name,url,path,estado:ESTADOS.PENDIENTE,pantalla:SJ_PANTALLA,creadoEn:serverTimestamp()});
  sessionStorage.setItem('sj_comprobante',JSON.stringify({id:c.id,url}));chip.textContent='Comprobante guardado ✓ '+c.id}catch(err){alert('Comprobante: '+err.message)}},true);
 /* WhatsApp StonesJoda: crea pedido real antes de enviar, sin telefono por defecto, sin nro aleatorio */
@@ -2210,7 +2210,7 @@ document.addEventListener('click',async e=>{const a=e.target.closest('a[href*="w
  await setDoc(doc(db,'usuarios',user.uid),{telefono:tel},{merge:true});
  const p=await addDoc(collection(db,'pedidos'),{uid:user.uid,nombre:user.displayName,email:user.email,telefono:tel,tipo:SJ_PANTALLA==='vip'?'pase_vip':'pedido_tienda',total,metodo:'transferencia_alias',alias:'Stonesjodarock',comprobanteId:comp.id,comprobanteUrl:comp.url,estado:ESTADOS.PENDIENTE,checks:{comprobante:false,montoTitular:false,datos:false},creadoEn:serverTimestamp()});
  await updateDoc(doc(db,'comprobantes',comp.id),{pedidoId:p.id});
- const txt='Hola StonesJoda! Pedido '+p.id+' — Transferencia / Alias Stonesjodarock — Total $'+total+' — Cliente: '+user.displayName+' — WhatsApp: '+tel+' — Comprobante: '+comp.url+' — Estado: '+ESTADOS.PENDIENTE;
+ const txt='Hola StonesJoda! Pedido '+p.id+' — Transferencia / Alias Stonesjodarock — Total $'+total+' — Cliente: '+user.displayName+' — WhatsApp: '+tel+' — Comprobante guardado en el sistema ID: '+comp.id+' — Estado: '+ESTADOS.PENDIENTE;
  window.open('https://wa.me/541126497125?text='+encodeURIComponent(txt),'_blank');
  alert('Pedido creado: '+p.id+'\nEstado: '+ESTADOS.PENDIENTE)},true);
 /* Paneles: datos reales por UID, verificacion manual 3 checks */
