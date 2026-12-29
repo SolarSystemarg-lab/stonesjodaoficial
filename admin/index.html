@@ -1788,9 +1788,9 @@ document.addEventListener('click',async e=>{const a=e.target.closest('a[href*="w
  const comp=JSON.parse(sessionStorage.getItem('sj_comprobante')||'null');if(!comp){alert('Adjuntá primero la imagen del comprobante.');return}
  const m=document.body.innerText.match(/Total[^$]*\$?\s*([\d.]+)/i);const total=m?Number(m[1].replace(/\./g,'')):0;
  await setDoc(doc(db,'usuarios',user.uid),{telefono:tel},{merge:true});
- const p=await addDoc(collection(db,'pedidos'),{uid:user.uid,nombre:user.displayName,email:user.email,telefono:tel,tipo:SJ_PANTALLA==='vip'?'pase_vip':'pedido_tienda',total,metodo:'transferencia_alias',alias:'Stonesjodarock',comprobanteId:comp.id,comprobanteUrl:comp.url,estado:ESTADOS.PENDIENTE,checks:{comprobante:false,montoTitular:false,datos:false},creadoEn:serverTimestamp()});
+ const p=await addDoc(collection(db,'pedidos'),{uid:user.uid,nombre:user.displayName,email:user.email,telefono:tel,tipo:SJ_PANTALLA==='vip'?'pase_vip':'pedido_tienda',total,metodo:'transferencia_alias',alias:'STONESJODA.ROCK',comprobanteId:comp.id,comprobanteUrl:comp.url,estado:ESTADOS.PENDIENTE,checks:{comprobante:false,montoTitular:false,datos:false},creadoEn:serverTimestamp()});
  await updateDoc(doc(db,'comprobantes',comp.id),{pedidoId:p.id});
- const txt='Hola StonesJoda! Pedido '+p.id+' — Transferencia / Alias Stonesjodarock — Total $'+total+' — Cliente: '+user.displayName+' — WhatsApp: '+tel+' — Comprobante: '+comp.url+' — Estado: '+ESTADOS.PENDIENTE;
+ const txt='Hola StonesJoda! Pedido '+p.id+' — Transferencia / Alias STONESJODA.ROCK — Total $'+total+' — Cliente: '+user.displayName+' — WhatsApp: '+tel+' — Comprobante: '+comp.url+' — Estado: '+ESTADOS.PENDIENTE;
  window.open('https://wa.me/541126497125?text='+encodeURIComponent(txt),'_blank');
  alert('Pedido creado: '+p.id+'\nEstado: '+ESTADOS.PENDIENTE)},true);
 /* Paneles: datos reales por UID, verificacion manual 3 checks */
