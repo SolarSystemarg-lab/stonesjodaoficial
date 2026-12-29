@@ -1738,5 +1738,66 @@ Fecha: ${c.fecha}
   window.__sjMem=getMem;
 })();
 </script>
+
+<!-- SJ FIREBASE LAYER: no modifica el diseno ni el flujo visual original -->
+<script type="module">
+const SJ_PANTALLA="admin";
+const firebaseConfig={apiKey:"AIzaSyDEFgti6u0Y1mZGIbGESigiQXAqPYSc_aE",authDomain:"stones-joda-rock.firebaseapp.com",projectId:"stones-joda-rock",storageBucket:"stones-joda-rock.firebasestorage.app",messagingSenderId:"649980351819",appId:"1:649980351819:web:8c6a13a4768c5d1ee084ce"};
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,setPersistence,browserLocalPersistence}from"https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import{getFirestore,doc,setDoc,getDoc,collection,addDoc,query,orderBy,onSnapshot,updateDoc,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import{getStorage,ref,uploadBytes,getDownloadURL}from"https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),st=getStorage(app);
+await setPersistence(auth,browserLocalPersistence);
+const ESTADOS={PENDIENTE:"PENDIENTE_VERIFICACION",VERIFICADO:"PAGO_VERIFICADO",PREPARACION:"EN_PREPARACION",LISTO:"LISTO",ENTREGADO:"ENTREGADO",RECHAZADO:"RECHAZADO"};
+let user=null,rol=null;
+const chip=document.createElement('div');chip.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#ffd400;border:2px solid #ffd400;border-radius:999px;padding:7px 11px;font:700 12px Arial;cursor:pointer';chip.textContent='Google: sin sesión · tocar para ingresar';document.body.appendChild(chip);
+const login=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>alert('Login Google: '+e.message));
+chip.onclick=()=>{if(!user)login()};
+onAuthStateChanged(auth,async u=>{user=u;window.SJ_USER=u;
+ if(!u){chip.textContent='Google: sin sesión · tocar para ingresar';if(['recepcion','admin'].includes(SJ_PANTALLA))bloquearStaff('Ingresá con Google. El PIN ya no da acceso.');return}
+ chip.textContent='Google ✓ '+u.displayName;
+ await setDoc(doc(db,'usuarios',u.uid),{uid:u.uid,nombre:u.displayName,email:u.email,foto:u.photoURL,tipo:'comun',actualizadoEn:serverTimestamp()},{merge:true});
+ const r=await getDoc(doc(db,'roles',u.uid));rol=r.exists()?r.data().rol:null;window.SJ_ROL=rol;
+ if(rol)chip.textContent+=' · '+rol;
+ if(['recepcion','admin'].includes(SJ_PANTALLA)){if(['administrador','preparador'].includes(rol)){desbloquearStaff();escucharPedidos()}else bloquearStaff('Tu Google no tiene rol administrador/preparador en roles/'+u.uid)}
+});
+let overlay=null;
+function bloquearStaff(msg){if(overlay)return;overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:Arial;text-align:center;padding:24px';overlay.innerHTML='<h2 style="color:#ffd400">ACCESO STAFF</h2><p>'+msg+'</p><button id="sjLogin" style="background:#e10600;color:#fff;border:0;padding:16px 22px;border-radius:12px;font-weight:900">INGRESAR CON GOOGLE</button>';document.body.appendChild(overlay);overlay.querySelector('#sjLogin').onclick=login}
+function desbloquearStaff(){overlay?.remove();overlay=null}
+/* Solo transferencia: se oculta Mercado Pago donde aparezca */
+function sacarMP(){document.querySelectorAll('button,[role=tab]').forEach(e=>{if(/MERCADO\s*PAGO/i.test(e.textContent)&&e.textContent.length<120)e.style.display='none'})}
+new MutationObserver(sacarMP).observe(document.body,{childList:true,subtree:true});sacarMP();
+/* YA ME REGISTRE / Google: exige sesion real, queda logueado entre ventanas */
+document.addEventListener('click',e=>{const b=e.target.closest('button,a');if(!b)return;const t=(b.textContent||'').toUpperCase();
+ if(/YA ME REGISTR|VENGO DE LANDING|GOOGLE|REGISTRARME|INGRESAR/.test(t)&&!user){e.preventDefault();e.stopPropagation();login()}},true);
+function telefono(){const inputs=[...document.querySelectorAll('input')];const i=inputs.find(x=>/whatsapp|tel/i.test(x.placeholder||''))||inputs.find(x=>x.inputMode==='tel');return i?i.value.trim():''}
+/* Comprobante: sube imagen/PDF a Storage + base comprobantes */
+document.addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f||e.target.type!=='file')return;
+ if(!user){alert('Primero ingresá con Google');return}
+ try{chip.textContent='Subiendo comprobante...';const path='comprobantes/'+user.uid+'/'+Date.now()+'_'+f.name;await uploadBytes(ref(st,path),f);const url=await getDownloadURL(ref(st,path));
+ const c=await addDoc(collection(db,'comprobantes'),{uid:user.uid,nombre:user.displayName,email:user.email,archivo:f.name,url,path,estado:ESTADOS.PENDIENTE,pantalla:SJ_PANTALLA,creadoEn:serverTimestamp()});
+ sessionStorage.setItem('sj_comprobante',JSON.stringify({id:c.id,url}));chip.textContent='Comprobante guardado ✓ '+c.id}catch(err){alert('Comprobante: '+err.message)}},true);
+/* WhatsApp StonesJoda: crea pedido real antes de enviar, sin telefono por defecto, sin nro aleatorio */
+document.addEventListener('click',async e=>{const a=e.target.closest('a[href*="wa.me"],button');if(!a)return;const href=a.href||'';const t=(a.textContent||'').toUpperCase();
+ if(!href.includes('wa.me')&&!/ENVIAR.*WHATSAPP|COMPROBANTE.*WHATSAPP/.test(t))return;
+ if(!['tienda','vip'].includes(SJ_PANTALLA))return;
+ e.preventDefault();e.stopPropagation();
+ if(!user){login();return}
+ const tel=telefono();if(tel.replace(/\D/g,'').length<10){alert('Completá tu WhatsApp. No se usa ningún número por defecto.');return}
+ const comp=JSON.parse(sessionStorage.getItem('sj_comprobante')||'null');if(!comp){alert('Adjuntá primero la imagen del comprobante.');return}
+ const m=document.body.innerText.match(/Total[^$]*\$?\s*([\d.]+)/i);const total=m?Number(m[1].replace(/\./g,'')):0;
+ await setDoc(doc(db,'usuarios',user.uid),{telefono:tel},{merge:true});
+ const p=await addDoc(collection(db,'pedidos'),{uid:user.uid,nombre:user.displayName,email:user.email,telefono:tel,tipo:SJ_PANTALLA==='vip'?'pase_vip':'pedido_tienda',total,metodo:'transferencia_alias',alias:'Stonesjodarock',comprobanteId:comp.id,comprobanteUrl:comp.url,estado:ESTADOS.PENDIENTE,checks:{comprobante:false,montoTitular:false,datos:false},creadoEn:serverTimestamp()});
+ await updateDoc(doc(db,'comprobantes',comp.id),{pedidoId:p.id});
+ const txt='Hola StonesJoda! Pedido '+p.id+' — Transferencia / Alias Stonesjodarock — Total $'+total+' — Cliente: '+user.displayName+' — WhatsApp: '+tel+' — Comprobante: '+comp.url+' — Estado: '+ESTADOS.PENDIENTE;
+ window.open('https://wa.me/541126497125?text='+encodeURIComponent(txt),'_blank');
+ alert('Pedido creado: '+p.id+'\nEstado: '+ESTADOS.PENDIENTE)},true);
+/* Paneles: datos reales por UID, verificacion manual 3 checks */
+function escucharPedidos(){let box=document.getElementById('sj-real');if(!box){box=document.createElement('section');box.id='sj-real';box.style.cssText='background:#111;color:#fff;border:3px solid #ffd400;border-radius:16px;padding:16px;margin:16px;font-family:Arial';document.body.appendChild(box)}
+ onSnapshot(query(collection(db,'pedidos'),orderBy('creadoEn','desc')),s=>{box.innerHTML='<h2 style="color:#ffd400">PEDIDOS REALES FIREBASE ('+s.size+')</h2>'+(s.docs.map(d=>{const p=d.data();return '<div style="border-top:1px solid #444;padding:12px 0"><b>'+d.id+'</b> · '+p.nombre+' · '+p.telefono+'<br>UID: '+p.uid+'<br>'+p.tipo+' · $'+p.total+' · <b>'+p.estado+'</b><br>'+(p.comprobanteUrl?'<a style="color:#ffd400" target="_blank" href="'+p.comprobanteUrl+'">VER COMPROBANTE</a><br>':'')+'<button data-v="'+d.id+'" style="background:#00c853;border:0;padding:12px;border-radius:10px;font-weight:900">VERIFICAR PAGO (3 CHECKS)</button></div>'}).join('')||'<p>Sin pedidos reales todavía.</p>');
+ box.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{if(!confirm('Check 1/3: ¿viste el comprobante?'))return;if(!confirm('Check 2/3: ¿monto y titular verificados?'))return;if(!confirm('Check 3/3: ¿datos del cliente verificados?'))return;
+ await updateDoc(doc(db,'pedidos',b.dataset.v),{estado:ESTADOS.VERIFICADO,checks:{comprobante:true,montoTitular:true,datos:true},verificadoPor:user.uid,verificadoEn:serverTimestamp()})})})}
+</script>
 </body>
 </html>
